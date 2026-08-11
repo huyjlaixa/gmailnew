@@ -1,0 +1,7 @@
+node_modules/
+data/
+*.log
+playwright-report/
+test-results/
+.DS_Store
+gmail-rotator.zip

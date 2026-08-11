@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gmail Password &amp; 2FA Rotator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- favicon inline (emoji) -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>" />
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-orb orb-3"></div>
+
+  <!-- ═══════════════ Pause banner ═══════════════ -->
+  <div id="pauseBanner" class="pause-banner hidden">
+    <div class="pause-card glass">
+      <div class="pause-head">
+        <span class="pause-icon">⏸</span>
+        <div>
+          <h2 id="pauseTitle">Đang tạm dừng</h2>
+          <p id="pauseAccount" class="muted small"></p>
+        </div>
+      </div>
+      <p id="pauseMessage" class="pause-message"></p>
+      <div id="pauseShotWrap" class="pause-shot hidden">
+        <img id="pauseShot" alt="Screenshot trạng thái trình duyệt" />
+        <div class="small muted">Ảnh chụp cửa sổ trình duyệt — hãy thao tác trực tiếp trên đó.</div>
+      </div>
+      <div id="secretInputWrap" class="hidden">
+        <label for="pauseSecret" class="small">Secret Key 2FA (dán từ trang Google):</label>
+        <input id="pauseSecret" type="text" placeholder="ABCD EFGH IJKL MNOP …" autocomplete="off" />
+      </div>
+      <div class="pause-actions">
+        <button id="resumeBtn" class="btn btn-primary">▶ Tiếp tục</button>
+        <button id="stopBtn" class="btn btn-danger-ghost">■ Dừng luân chuyển</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ Header ═══════════════ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">🔐</div>
+      <div>
+        <h1>Gmail Password &amp; 2FA Rotator</h1>
+        <p class="muted small">Đổi mật khẩu &amp; quản lý 2FA Gmail hàng loạt — 100% offline trên máy cá nhân</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="conn" id="conn">
+        <span class="dot"></span><span id="connText">Đang kết nối…</span>
+      </div>
+      <div class="status-pill" id="statusPill" data-status="idle">
+        <span class="status-dot"></span><span id="statusText">Sẵn sàng</span>
+      </div>
+      <button id="runBtn" class="btn btn-primary" title="Chạy luân chuyển cho tất cả tài khoản">▶ Chạy tất cả</button>
+      <button id="runFailBtn" class="btn btn-ghost" title="Chỉ chạy các tài khoản lỗi / chưa xử lý">▶ Chạy lỗi &amp; chờ</button>
+    </div>
+  </header>
+
+  <!-- ═══════════════ Tabs ═══════════════ -->
+  <nav class="tabs glass">
+    <button class="tab active" data-tab="accounts">👥 Tài khoản</button>
+    <button class="tab" data-tab="config">⚙️ Cấu hình</button>
+    <button class="tab" data-tab="generator">⏱️ Live TOTP</button>
+    <button class="tab" data-tab="logs">📜 Nhật ký</button>
+  </nav>
+
+  <main>
+    <!-- ═══════════ Tab: Tài khoản ═══════════ -->
+    <section id="tab-accounts" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card glass">
+          <h2>📥 Import danh sách tài khoản</h2>
+          <p class="muted small">Mỗi dòng một tài khoản: <code>email:mật khẩu</code> hoặc <code>email:mật khẩu:2fa_secret</code></p>
+          <div id="dropZone" class="drop-zone">
+            <p class="dz-icon">📄</p>
+            <p>Kéo &amp; thả file <code>.txt</code> / <code>.csv</code> vào đây</p>
+            <p class="muted small">hoặc dán trực tiếp vào ô bên dưới</p>
+          </div>
+          <textarea id="importText" rows="7" placeholder="user1@gmail.com:MatKhau123&#10;user2@gmail.com:MatKhau456:ABCDEFGHIJKLMNOP&#10;user3@company.com:pass#2026:QRSTUVWXYZ234567"></textarea>
+          <div class="row-between">
+            <div>
+              <button id="importBtn" class="btn btn-primary">Phân tích &amp; thêm</button>
+              <button id="clearBtn" class="btn btn-danger-ghost">Xóa danh sách</button>
+            </div>
+            <label class="btn btn-ghost file-btn">
+              📂 Chọn file
+              <input type="file" id="fileInput" accept=".txt,.csv" hidden />
+            </label>
+          </div>
+          <div id="importSummary" class="import-summary hidden"></div>
+          <div id="importErrors" class="import-errors hidden"></div>
+        </div>
+
+        <div class="card glass">
+          <h2>📤 Xuất kết quả</h2>
+          <p class="muted small">Chỉ xuất các tài khoản <b class="ok-text">thành công</b> (mật khẩu &amp; 2FA mới).</p>
+          <div class="export-actions">
+            <button id="exportTxtBtn" class="btn btn-primary">⬇️ Tải .txt <span class="small muted">email:pass:2fa</span></button>
+            <button id="exportTxtCodeBtn" class="btn btn-ghost">⬇️ Tải .txt <span class="small muted">+mã 2FA</span></button>
+            <button id="exportCsvBtn" class="btn btn-ghost">⬇️ Tải .csv <span class="small muted">chi tiết + thời gian</span></button>
+          </div>
+          <div class="stats-row" id="statsRow">
+            <div class="stat"><b id="statTotal">0</b><span class="muted small">tổng</span></div>
+            <div class="stat"><b id="statPending" class="pill-text pill-pending">0</b><span class="muted small">chờ</span></div>
+            <div class="stat"><b id="statOk" class="ok-text">0</b><span class="muted small">thành công</span></div>
+            <div class="stat"><b id="statErr" class="err-text">0</b><span class="muted small">lỗi</span></div>
+            <div class="stat"><b id="stat2fa" class="accent-text">0</b><span class="muted small">đã có 2FA</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card glass accounts-card">
+        <div class="row-between">
+          <h2>Danh sách tài khoản <span id="accCount" class="badge">0</span></h2>
+          <div class="table-tools">
+            <input id="filterInput" type="search" placeholder="🔍 Lọc theo email…" />
+            <select id="filterStatus" class="select">
+              <option value="">Tất cả trạng thái</option>
+              <option value="pending">Chờ / queued</option>
+              <option value="running">Đang chạy</option>
+              <option value="success">Thành công</option>
+              <option value="error">Lỗi</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="accountsTable">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Trạng thái</th>
+                <th>Mật khẩu mới</th>
+                <th>2FA Secret</th>
+                <th>Mã 2FA (live)</th>
+                <th>Cập nhật</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="accountsBody">
+              <tr class="empty-row"><td colspan="7" class="muted">Chưa có tài khoản nào — import phía trên để bắt đầu.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════ Tab: Cấu hình ═══════════ -->
+    <section id="tab-config" class="tab-panel">
+      <div class="card glass">
+        <h2>⚙️ Quy tắc mật khẩu</h2>
+        <div class="form-grid">
+          <label class="radio-card">
+            <input type="radio" name="pwMode" value="auto" checked />
+            <div>
+              <b>🎲 Ngẫu nhiên, độ bảo mật cao</b>
+              <span class="muted small">Mỗi tài khoản một mật khẩu riêng, ví dụ <code>gK9#mX2$pL8!vN5Q</code></span>
+            </div>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="pwMode" value="custom" />
+            <div>
+              <b>🔑 Một mật khẩu chung / mẫu tùy chỉnh</b>
+              <span class="muted small">Dùng chung cho tất cả tài khoản trong lượt chạy này</span>
+            </div>
+          </label>
+          <label class="field" id="customPwField">
+            <span>Mật khẩu chỉ định (≥ 8 ký tự)</span>
+            <input id="customPw" type="text" placeholder="MatKhauChung!2026" autocomplete="off" />
+            <span class="muted small" id="customPwHint"></span>
+          </label>
+          <label class="field">
+            <span>Độ dài mật khẩu tự sinh</span>
+            <select id="autoLen" class="select">
+              <option value="12">12 ký tự</option>
+              <option value="16" selected>16 ký tự</option>
+              <option value="20">20 ký tự</option>
+              <option value="24">24 ký tự</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Ngôn ngữ giao diện Google (cho trình duyệt tự động)</span>
+            <select id="localeSel" class="select">
+              <option value="en-US" selected>English (US)</option>
+              <option value="vi-VN">Tiếng Việt</option>
+            </select>
+          </label>
+          <div class="field full">
+            <span>Định dạng xuất file mặc định</span>
+            <div class="row-wrap">
+              <label class="radio-inline"><input type="radio" name="exportFmt" value="txt" checked /> <code>email:pass:2fa</code></label>
+              <label class="radio-inline"><input type="radio" name="exportFmt" value="txt-code" /> <code>email:pass:2fa:code</code></label>
+              <label class="radio-inline"><input type="radio" name="exportFmt" value="csv" /> CSV chi tiết + ngày giờ</label>
+            </div>
+          </div>
+        </div>
+        <div class="row-between">
+          <p class="muted small">💡 Khi chọn <b>Ngẫu nhiên</b>, mỗi tài khoản nhận một mật khẩu mới khác nhau; kết quả xem ngay trong bảng dưới và khi xuất file.</p>
+          <button id="saveConfigBtn" class="btn btn-primary">Lưu cấu hình</button>
+        </div>
+        <div id="configMsg" class="import-summary hidden"></div>
+      </div>
+
+      <div class="card glass">
+        <h2>🛡️ Cách ứng dụng xử lý xác minh bất ngờ</h2>
+        <ol class="info-list">
+          <li>Trình duyệt Chromium <b>có giao diện</b> sẽ tự mở — bạn thấy rõ từng bước Google.</li>
+          <li>Khi Google yêu cầu <b>SMS / xác nhận điện thoại / CAPTCHA / mã dự phòng</b>, ứng dụng tự dừng và hiện banner hướng dẫn phía trên.</li>
+          <li>Bạn bấm xác nhận ngay trên cửa sổ trình duyệt, rồi bấm <b>▶ Tiếp tục</b> — ứng dụng chạy tiếp từ đó.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ═══════════ Tab: Live TOTP ═══════════ -->
+    <section id="tab-generator" class="tab-panel">
+      <div class="card glass generator-card">
+        <h2>⏱️ Live TOTP Generator</h2>
+        <p class="muted small">Dán Secret Key để xem mã 2FA 6 số theo thời gian thực (chu kỳ 30 giây).</p>
+        <div class="gen-form">
+          <input id="genSecret" type="text" placeholder="Dán Secret Key (base32, vd: JBSWY3DPEHPK3PXP)" autocomplete="off" />
+          <label class="field inline-label">
+            <span class="small">Nhãn (tùy chọn)</span>
+            <input id="genLabel" type="text" placeholder="user@gmail.com" />
+          </label>
+        </div>
+        <div class="gen-display" id="genDisplay">
+          <div class="totp-code" id="genCode">------</div>
+          <div class="countdown" id="genCountdown">
+            <svg viewBox="0 0 64 64" class="ring">
+              <circle class="ring-bg" cx="32" cy="32" r="28"></circle>
+              <circle class="ring-fg" id="ringFg" cx="32" cy="32" r="28"></circle>
+            </svg>
+            <span id="genSeconds">30</span>
+          </div>
+        </div>
+        <div class="row-between">
+          <button id="genCopyBtn" class="btn btn-ghost">📋 Sao chép mã</button>
+          <span id="genStatus" class="muted small"></span>
+        </div>
+      </div>
+      <div class="card glass">
+        <h2>📱 Mã 2FA của các tài khoản trong danh sách</h2>
+        <p class="muted small">Tự cập nhật mỗi giây — dùng để nhập thủ công nếu cần.</p>
+        <div id="liveList" class="live-list"></div>
+      </div>
+    </section>
+
+    <!-- ═══════════ Tab: Nhật ký ═══════════ -->
+    <section id="tab-logs" class="tab-panel">
+      <div class="card glass">
+        <div class="row-between">
+          <h2>📜 Nhật ký thời gian thực</h2>
+          <div class="row-gap">
+            <select id="logLevel" class="select">
+              <option value="">Tất cả mức</option>
+              <option value="info">Thông tin</option>
+              <option value="warn">Cảnh báo</option>
+              <option value="error">Lỗi</option>
+              <option value="success">Thành công</option>
+            </select>
+            <button id="clearLogBtn" class="btn btn-ghost">🧹 Xóa</button>
+          </div>
+        </div>
+        <div id="logBox" class="log-box"><div class="muted">Chưa có nhật ký. Bấm "▶ Chạy tất cả" để bắt đầu.</div></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ═══════════════ QR modal ═══════════════ -->
+  <div id="qrModal" class="modal hidden">
+    <div class="modal-card glass">
+      <button id="qrClose" class="modal-close" title="Đóng">✕</button>
+      <h2>📱 Quét QR để thêm vào app xác thực</h2>
+      <p id="qrLabel" class="muted small"></p>
+      <img id="qrImg" alt="QR code 2FA" />
+      <button id="qrCopy" class="btn btn-primary">📋 Sao chép Secret</button>
+    </div>
+  </div>
+
+  <!-- toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- socket.io client được serve ngay bởi server local (offline) -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

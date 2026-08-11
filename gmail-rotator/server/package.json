@@ -1,0 +1,22 @@
+{
+  "name": "gmail-rotator-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend local: Express + Playwright + otplib cho Gmail Password & 2FA Rotator",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test ../tests/"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "otplib": "^12.0.1",
+    "playwright": "^1.49.0",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
